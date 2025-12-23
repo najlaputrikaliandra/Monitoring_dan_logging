@@ -1,0 +1,73 @@
+version: "3.9"
+
+services:
+  # ===========================
+  # ML MODEL SERVICE (MLflow standard serving)
+  # ===========================
+  model-service:
+    image: "najlaputrikaliandra/heart-clean-model:latest"
+    container_name: model-service
+    ports:
+      - "5000:8080"
+    networks:
+      - monitoring
+
+  # ===========================
+  # PROMETHEUS EXPORTER SERVICE
+  # ===========================
+  metrics-exporter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: metrics-exporter
+    ports:
+      - "8000:8000"
+      - "5001:5001"
+    depends_on:
+      - model-service
+    networks:
+      - monitoring
+
+  # ===========================
+  # PROMETHEUS
+  # ===========================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    environment:
+      - TZ=Asia/Jakarta
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - metrics-exporter
+    networks:
+      - monitoring
+
+  # ===========================
+  # GRAFANA
+  # ===========================
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - TZ=Asia/Jakarta
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    driver: bridge
+
+volumes:
+  grafana_data:
+  prometheus_data:
